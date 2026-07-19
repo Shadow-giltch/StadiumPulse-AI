@@ -1,0 +1,68 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with role-based permissions",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["fan", "volunteer", "organizer", "staff"] },
+        "name": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["uid", "email", "role", "name"]
+    },
+    "Incident": {
+      "title": "Incident",
+      "description": "Operational incident reported by volunteers or staff",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "zone": { "type": "string" },
+        "reportedBy": { "type": "string" },
+        "reporterName": { "type": "string" },
+        "reporterRole": { "type": "string" },
+        "severity": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "category": { "type": "string", "enum": ["security", "medical", "facility", "crowd", "other"] },
+        "status": { "type": "string", "enum": ["reported", "in-progress", "resolved"] },
+        "assignedTo": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "aiSeverity": { "type": "string" },
+        "aiCategory": { "type": "string" },
+        "aiSuggestedOwner": { "type": "string" },
+        "aiRationale": { "type": "string" }
+      },
+      "required": ["id", "title", "description", "zone", "reportedBy", "reporterName", "reporterRole", "severity", "category", "status", "createdAt"]
+    },
+    "CrowdSignal": {
+      "title": "CrowdSignal",
+      "description": "Simulated live crowd density signal",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "zone": { "type": "string" },
+        "density": { "type": "integer" },
+        "waitTime": { "type": "integer" },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["id", "zone", "density", "waitTime", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "User" },
+      "description": "User records"
+    },
+    "/incidents/{incidentId}": {
+      "schema": { "$ref": "Incident" },
+      "description": "Incident reports"
+    },
+    "/crowdSignals/{signalId}": {
+      "schema": { "$ref": "CrowdSignal" },
+      "description": "Crowd signals logs"
+    }
+  }
+}

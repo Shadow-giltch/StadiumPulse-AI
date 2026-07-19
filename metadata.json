@@ -1,0 +1,6 @@
+{
+  "name": "StadiumPulse AI",
+  "description": "Smart Stadium & Tournament Operations platform for the FIFA World Cup 2026, featuring crowd analytics, wayfinding, operational triage, and multilingual accessibility.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

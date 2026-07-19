@@ -1,0 +1,113 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 1: Global Safety Net (default-deny catch-all)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    
+    // Helper to get user record from Firestore
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    
+    // Helper to check if user has a specific role
+    function hasRole(role) {
+      return request.auth != null && getUserData().role == role;
+    }
+    
+    // Helper to check if user has any of the listed roles
+    function isAnyRole(roles) {
+      return request.auth != null && getUserData().role in roles;
+    }
+
+    // Entity validation helper for users
+    function isValidUser(user) {
+      return user.uid is string &&
+             user.email is string &&
+             user.name is string &&
+             user.role in ["fan", "volunteer", "staff", "organizer"];
+    }
+
+    // Entity validation helper for incidents
+    function isValidIncident(inc) {
+      return inc.id is string &&
+             inc.title is string &&
+             inc.description is string &&
+             inc.zone is string &&
+             inc.severity in ["low", "medium", "high", "critical"] &&
+             inc.category in ["security", "medical", "facility", "crowd", "other"] &&
+             inc.status in ["reported", "in-progress", "resolved"];
+    }
+
+    match /users/{userId} {
+      // Users can read their own profile, organizers and staff can read all profiles for coordination
+      allow read: if request.auth != null && (request.auth.uid == userId || getUserData().role in ["organizer", "staff"]);
+      
+      // Any authenticated user can create their own profile during registration
+      allow create: if request.auth != null && request.auth.uid == userId && isValidUser(request.resource.data);
+      
+      // Users can update their own profile (but cannot change their own role unless they are an organizer)
+      allow update: if request.auth != null && request.auth.uid == userId && 
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["role"]) || getUserData().role == "organizer") &&
+        isValidUser(request.resource.data);
+        
+      allow delete: if request.auth != null && getUserData().role == "organizer";
+    }
+
+    match /incidents/{incidentId} {
+      // Staff and organizers can read all incidents. Volunteers can read incidents they reported. Fans cannot read incidents.
+      allow read: if request.auth != null && (
+        getUserData().role in ["organizer", "staff"] || 
+        (getUserData().role == "volunteer" && resource.data.reportedBy == request.auth.uid)
+      );
+      
+      // Volunteers, Staff, and Organizers can create incidents (Volunteers must set reportedBy to themselves)
+      allow create: if request.auth != null && 
+        getUserData().role in ["volunteer", "staff", "organizer"] &&
+        (getUserData().role != "volunteer" || request.resource.data.reportedBy == request.auth.uid) &&
+        isValidIncident(request.resource.data);
+      
+      // Only Staff and Organizers can update or resolve incidents
+      allow update: if request.auth != null && 
+        getUserData().role in ["staff", "organizer"] &&
+        isValidIncident(request.resource.data);
+      
+      // Only Organizers can delete incident reports
+      allow delete: if request.auth != null && getUserData().role == "organizer";
+    }
+
+    match /crowdSignals/{signalId} {
+      // Anyone can read crowd signals (e.g., to view heatmaps or live capacity wait times)
+      allow read: if request.auth != null;
+      
+      // Only Venue Staff and Organizers can publish/update simulated crowd signals
+      allow write: if request.auth != null && getUserData().role in ["staff", "organizer"];
+    }
+
+    match /smartBins/{binId} {
+      // Anyone can read smart bin status
+      allow read: if request.auth != null;
+      
+      // Only Venue Staff and Organizers can update smart bins (e.g., empty them)
+      allow write: if request.auth != null && getUserData().role in ["staff", "organizer"];
+    }
+
+    match /transitStatus/{transitId} {
+      // Anyone can read transit info
+      allow read: if request.auth != null;
+      
+      // Only Venue Staff and Organizers can update transit statuses
+      allow write: if request.auth != null && getUserData().role in ["staff", "organizer"];
+    }
+
+    match /weather/{weatherId} {
+      // Anyone can read weather info
+      allow read: if request.auth != null;
+      
+      // Only Venue Staff and Organizers can update weather info
+      allow write: if request.auth != null && getUserData().role in ["staff", "organizer"];
+    }
+  }
+}
